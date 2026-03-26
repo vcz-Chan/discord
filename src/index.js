@@ -1,54 +1,18 @@
-import { Client, Events, GatewayIntentBits } from "discord.js";
-import { commandHandlers } from "./commands.js";
-import { getConfig } from "./config.js";
+/**
+ * 애플리케이션의 진입점을 담당한다.
+ * 공통 설정과 서비스를 생성한 뒤 봇 실행을 시작한다.
+ */
+import { createBot } from "./bot/index.js";
+import { createConfig } from "./config/index.js";
+import { createServices } from "./services/index.js";
 
-const { token } = getConfig();
+// 실행에 필요한 공통 의존성을 먼저 구성한다.
+const config = createConfig();
+const services = createServices({ config });
+const bot = createBot({ config, services });
 
-const client = new Client({
-  intents: [GatewayIntentBits.Guilds]
-});
-
-client.once(Events.ClientReady, (readyClient) => {
-  console.log(`Logged in as ${readyClient.user.tag}`);
-});
-
-client.on(Events.InteractionCreate, async (interaction) => {
-  if (!interaction.isChatInputCommand()) {
-    return;
-  }
-
-  const handler = commandHandlers[interaction.commandName];
-
-  if (!handler) {
-    await interaction.reply({
-      content: "Unknown command.",
-      ephemeral: true
-    });
-    return;
-  }
-
-  try {
-    await handler(interaction);
-  } catch (error) {
-    console.error(`Command failed: ${interaction.commandName}`);
-    console.error(error);
-
-    if (interaction.replied || interaction.deferred) {
-      await interaction.followUp({
-        content: "Something went wrong while running that command.",
-        ephemeral: true
-      });
-      return;
-    }
-
-    await interaction.reply({
-      content: "Something went wrong while running that command.",
-      ephemeral: true
-    });
-  }
-});
-
-client.login(token).catch((error) => {
+// 초기화가 끝나면 디스코드 로그인과 잡 실행을 시작한다.
+bot.start().catch((error) => {
   console.error("Failed to log in.");
   console.error(error);
   process.exitCode = 1;
